@@ -67,8 +67,8 @@ NEXT_PUBLIC_API_URL=http://localhost:8000/api
 
 **Backend** (`backend/.env`):
 ```
-DATABASE_URL=sqlite:///./fireflies.db
-# Optional: OPENAI_API_KEY=sk-... (for AI summary regeneration)
+SQLITE_DB_PATH=          # Optional: absolute path to SQLite DB file (default: ./fireflies.db)
+ALLOWED_ORIGINS=         # Optional: comma-separated allowed CORS origins
 ```
 
 ## Architecture Overview
@@ -179,7 +179,7 @@ erDiagram
 
 ## Assumptions & Trade-offs
 
-- **Backend Hosting / Persistence**: The demo is hosted on Vercel's serverless Python runtime. Because Vercel has an ephemeral, read-only filesystem, the backend bundles a pre-seeded SQLite database (`fireflies.seed.db`) that is copied to the `/tmp` directory on every cold start. This means the app will always load with 8 fully populated meetings, and you can create/edit/delete meetings normally during a session. However, any changes you make will be reset when the serverless function spins down (after a few minutes of inactivity). To experience true persistence, run the app locally following the Setup guide.
+- **Backend Hosting / Persistence**: The backend is hosted on Azure App Service (F1 free tier, Linux, Python 3.12). SQLite is persisted on Azure's `/home` filesystem (configured via the `SQLITE_DB_PATH` environment variable), which survives restarts and redeployments. The database is automatically created and seeded on first startup. Deployment is automated via a GitHub Actions workflow (`.github/workflows/main_fireflies-backend.yml`) using OIDC authentication. See [DEPLOYMENT.md](DEPLOYMENT.md) for full details.
 - **Mock Audio**: Since real meeting audio recordings aren't available, the player uses a set of 3 silent placeholder `.mp3` files mapped to meeting duration. The waveform is rendered dynamically via `wavesurfer.js` using mock peaks.
 - **Authentication**: Authentication is out of scope. The app assumes a single default logged-in user.
 - **LLM / Transcription**: Real-time transcription and LLM-generated summaries are out of scope. Summaries and transcripts are pre-seeded or generated from a generic template in the mock layer.

@@ -1,54 +1,114 @@
-# Deployment Guide: Vercel (Frontend & Backend)
+# Deployment Guide
 
-Because this app relies on SQLite (a file-based database) and is intended solely as a demo, we are hosting both the frontend and backend on Vercel's serverless environment.
+This project uses a split deployment: **frontend on Vercel**, **backend on Azure App Service**.
 
-**Important Note on Persistence:** 
-Vercel serverless functions have an ephemeral, read-only file system. To make the app functional, we bundle a pre-seeded SQLite database (`fireflies.seed.db`) with the backend code. On every cold start, the backend copies this file to Vercel's ephemeral `/tmp` directory. 
-This means:
-- The app will always load with 8 fully populated meetings.
-- Any meetings you create, edit, or delete will work normally during your session.
-- However, after a few minutes of inactivity (when the Vercel function spins down), your changes will be reset. This is an accepted trade-off to keep the entire stack on Vercel's free tier without migrating to PostgreSQL.
+## Architecture Overview
 
-Follow these steps exactly in order:
-
-## Step 1: Push to GitHub
-Make sure your latest code is pushed to your new GitHub repository:
-```bash
-git add .
-git commit -m "Configure deployment for Vercel"
-git push
+```
+Frontend (Vercel)              Backend (Azure App Service)
+┌──────────────────┐           ┌──────────────────────────┐
+│  Next.js App     │──HTTPS──▶│  FastAPI (Python 3.12)   │
+│  (frontend/)     │           │  Gunicorn + Uvicorn      │
+│                  │           │                          │
+│  Env vars:       │           │  Env vars:               │
+│  NEXT_PUBLIC_    │           │  SQLITE_DB_PATH          │
+│  API_URL         │           │  ALLOWED_ORIGINS         │
+└──────────────────┘           │                          │
+                               │  SQLite DB on /home      │
+                               │  (persistent storage)    │
+                               └──────────────────────────┘
 ```
 
-## Step 2: Deploy Backend to Vercel
-1. Go to [Vercel Dashboard](https://vercel.com/) and click **Add New > Project**.
-2. Connect your `fireflyClone` GitHub repository.
-3. Configure the project:
-   - **Name**: `fireflies-backend`
-   - **Framework Preset**: Other
-   - **Root Directory**: `backend` *(very important!)*
-4. Expand **Environment Variables** and add:
-   - `VERCEL` = `1`
-   - `ALLOWED_ORIGINS` = `*` *(We will restrict this later!)*
-5. Click **Deploy**.
-6. **Copy your Backend URL** (e.g., `https://fireflies-backend-xyz.vercel.app`). Add `/api` to the end.
+| Component | Platform | Tier | Runtime |
+|---|---|---|---|
+| Frontend | Vercel | Free (Hobby) | Next.js / Node.js |
+| Backend | Azure App Service | F1 (Free) | Linux / Python 3.12 |
+| Database | SQLite on Azure | — | Persisted at `SQLITE_DB_PATH` |
+| CI/CD | GitHub Actions | — | OIDC authentication |
 
-## Step 3: Deploy Frontend to Vercel
-1. Go back to Vercel and click **Add New > Project**.
-2. Import the same `fireflyClone` GitHub repository.
-3. Configure the project:
+---
+
+## Frontend — Vercel
+
+The frontend deployment is unchanged from before.
+
+1. Go to [Vercel Dashboard](https://vercel.com/) → **Add New > Project**.
+2. Import the `fireflyClone` GitHub repository.
+3. Configure:
    - **Name**: `firefly-clone`
-   - **Framework Preset**: Next.js (should auto-detect)
-   - **Root Directory**: `frontend` *(very important!)*
-4. Expand **Environment Variables** and add:
-   - `NEXT_PUBLIC_API_URL` = *(Paste the Backend URL from Step 2, e.g., `https://fireflies-backend-xyz.vercel.app/api`)*
-5. Click **Deploy**.
-6. Once deployed, **copy your Frontend URL** (e.g., `https://firefly-clone.vercel.app`).
+   - **Framework Preset**: Next.js (auto-detected)
+   - **Root Directory**: `frontend`
+4. Set environment variable:
+   - `NEXT_PUBLIC_API_URL` = `https://<your-azure-backend>.azurewebsites.net/api`
+5. Deploy.
 
-## Step 4: Restrict Backend CORS
-1. Go to your `fireflies-backend` project in Vercel > **Settings** > **Environment Variables**.
-2. Edit the `ALLOWED_ORIGINS` variable:
-   - `ALLOWED_ORIGINS` = *(Paste your exact Frontend URL from Step 3, e.g., `https://firefly-clone.vercel.app`)*
-3. Save changes.
-4. Go to the **Deployments** tab and click **Redeploy** on the latest deployment to apply the new environment variable.
+---
 
-That's it! You now have a fully functioning deployed clone.
+## Backend — Azure App Service
+
+The backend runs on Azure App Service (F1 free tier, Linux, Python 3.12). It is deployed automatically via GitHub Actions on every push to `main`.
+
+### How Deployment Works
+
+1. **GitHub Actions workflow** at `.github/workflows/main_fireflies-backend.yml` triggers on push to `main`.
+2. The **build job** checks out the repo, installs dependencies from `backend/requirements.txt`, and uploads only the `backend/` directory as a deployment artifact.
+3. The **deploy job** authenticates to Azure using OIDC (federated credentials via a user-assigned managed identity — no passwords/secrets stored in GitHub), then deploys the artifact to the App Service.
+4. Azure's **Oryx build system** (`SCM_DO_BUILD_DURING_DEPLOYMENT=true`) runs `pip install` on the server side during deployment, so the virtual environment is not included in the artifact.
+
+### Azure App Service Configuration
+
+These settings are configured in the Azure Portal under **Configuration**:
+
+**General Settings:**
+- **Startup Command**: `gunicorn -w 2 -k uvicorn.workers.UvicornWorker -b 0.0.0.0:8000 app.main:app`
+
+**Environment Variables (Application Settings):**
+
+| Variable | Value | Purpose |
+|---|---|---|
+| `SQLITE_DB_PATH` | `/home/data/fireflies.db` | Persistent database location (Azure's `/home` survives restarts and redeployments) |
+| `ALLOWED_ORIGINS` | `https://firefly-clone.vercel.app` | CORS — your exact frontend URL |
+| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `true` | Tells Oryx to run pip install during deployment (set by Azure automatically) |
+
+### Database Persistence
+
+Azure App Service's `/home` directory is **persistent, writable storage** that survives:
+- App restarts
+- Redeployments
+- Platform updates
+
+By setting `SQLITE_DB_PATH=/home/data/fireflies.db`, the SQLite database is stored on this persistent filesystem. No seed-file-copy workaround is needed (unlike the previous Vercel deployment).
+
+On first startup, the app automatically creates the database and seeds it with sample data via `Base.metadata.create_all()` and `seed_database()` in the lifespan handler.
+
+### CORS
+
+The backend reads `ALLOWED_ORIGINS` from the environment. Set it to your exact Vercel frontend URL. Multiple origins can be comma-separated:
+
+```
+ALLOWED_ORIGINS=https://firefly-clone.vercel.app,https://custom-domain.com
+```
+
+If unset, it defaults to localhost origins for local development.
+
+---
+
+## Local Development
+
+No changes to the local development workflow:
+
+```bash
+# Backend
+cd backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+
+# Frontend
+cd frontend
+npm install
+npm run dev
+```
+
+The backend uses `./fireflies.db` by default when `SQLITE_DB_PATH` is not set.

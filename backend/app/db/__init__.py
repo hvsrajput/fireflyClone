@@ -1,7 +1,6 @@
 """Database configuration — SQLAlchemy engine, session, and Base."""
 
 import os
-import shutil
 from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
@@ -9,20 +8,16 @@ from sqlalchemy.orm import sessionmaker, DeclarativeBase
 APP_DIR = Path(__file__).resolve().parent.parent
 BACKEND_DIR = APP_DIR.parent
 
-# Vercel Serverless environment handling
-if os.getenv("VERCEL") == "1":
-    db_path = Path("/tmp/fireflies.db")
-    seed_path = APP_DIR / "seed" / "fireflies.seed.db"
-    
-    # On cold start, copy the pre-seeded DB to the ephemeral /tmp dir
-    if not db_path.exists() and seed_path.exists():
-        shutil.copy2(seed_path, db_path)
-        
-    DATABASE_URL = f"sqlite:///{db_path}"
+# Database path: use SQLITE_DB_PATH env var if set (e.g. on Azure),
+# otherwise default to local dev path.
+_env_db_path = os.getenv("SQLITE_DB_PATH")
+if _env_db_path:
+    db_path = Path(_env_db_path)
+    os.makedirs(db_path.parent, exist_ok=True)
 else:
-    # Local development
-    DATABASE_URL = f"sqlite:///{BACKEND_DIR}/fireflies.db"
+    db_path = BACKEND_DIR / "fireflies.db"
 
+DATABASE_URL = f"sqlite:///{db_path}"
 
 engine = create_engine(
     DATABASE_URL,

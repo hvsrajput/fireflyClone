@@ -5,6 +5,8 @@ Main application entry point. Initializes the FastAPI app, registers routers,
 configures CORS, and seeds the database on first startup.
 """
 
+import os
+
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,13 +19,12 @@ from app.seed.seed_data import seed_database
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Create tables and seed data on startup."""
-    if os.getenv("VERCEL") != "1":
-        Base.metadata.create_all(bind=engine)
-        db = SessionLocal()
-        try:
-            seed_database(db)
-        finally:
-            db.close()
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        seed_database(db)
+    finally:
+        db.close()
     yield
 
 
@@ -34,7 +35,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-import os
 
 # CORS — allow frontend dev server and configurable origins
 allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "")
