@@ -107,8 +107,10 @@ export function Navbar() {
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuLabel className="font-normal">
                 <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium">Sarah Chen</p>
-                  <p className="text-xs text-muted-foreground">sarah.chen@company.com</p>
+                  <p className="text-sm font-medium">Harshvardhan Singh</p>
+                  <p className="text-xs text-muted-foreground truncate w-full">
+                    harshvardhan.singh@company.com
+                  </p>
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />

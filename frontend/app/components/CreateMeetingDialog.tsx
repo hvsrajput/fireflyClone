@@ -161,7 +161,7 @@ export function CreateMeetingDialog({ open, onOpenChange }: CreateMeetingDialogP
               </label>
               <Input
                 {...register("participants")}
-                placeholder="e.g. Sarah Chen, Marcus Johnson"
+                placeholder="e.g. Harshvardhan Singh, Marcus Johnson"
                 className="text-sm"
               />
             </div>
