@@ -177,13 +177,12 @@ erDiagram
 | `PATCH` | `/api/action-items/{id}` | Update action item (text, completion, assignee) |
 | `DELETE` | `/api/action-items/{id}` | Delete action item |
 
-## Assumptions & Scope Decisions
+## Assumptions & Trade-offs
 
-### By Design
-- **Single default user** — no real authentication; a static "Sarah Chen" user is shown in the navbar
-- **No real speech-to-text** — transcripts are seeded, uploaded, or pasted; the "Start Live Transcription" button shows a Coming Soon toast
-- **Synthetic audio** — wavesurfer.js renders mock peaks over a silent WAV since real meeting audio is unavailable; the waveform is fully interactive (play, pause, seek, speed control)
-- **LLM integration is stubbed** — the backend endpoint for summary regeneration returns an error when no API key is present; seeded summaries are the default
+- **Backend Hosting / Persistence**: The demo is hosted on Vercel's serverless Python runtime. Because Vercel has an ephemeral, read-only filesystem, the backend bundles a pre-seeded SQLite database (`fireflies.seed.db`) that is copied to the `/tmp` directory on every cold start. This means the app will always load with 8 fully populated meetings, and you can create/edit/delete meetings normally during a session. However, any changes you make will be reset when the serverless function spins down (after a few minutes of inactivity). To experience true persistence, run the app locally following the Setup guide.
+- **Mock Audio**: Since real meeting audio recordings aren't available, the player uses a set of 3 silent placeholder `.mp3` files mapped to meeting duration. The waveform is rendered dynamically via `wavesurfer.js` using mock peaks.
+- **Authentication**: Authentication is out of scope. The app assumes a single default logged-in user.
+- **LLM / Transcription**: Real-time transcription and LLM-generated summaries are out of scope. Summaries and transcripts are pre-seeded or generated from a generic template in the mock layer.
 
 ### Conscious Scope Cuts (Prioritized Out)
 The following bonus features from the prompt were intentionally deprioritized for time:

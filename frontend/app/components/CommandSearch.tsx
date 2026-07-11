@@ -32,7 +32,7 @@ export function CommandSearch({
   }, [open]);
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange}>
+    <CommandDialog open={open} onOpenChange={onOpenChange} commandProps={{ shouldFilter: false }}>
       <CommandInput
         placeholder="Search meetings, transcripts..."
         value={query}
