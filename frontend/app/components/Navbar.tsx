@@ -16,6 +16,7 @@ import {
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/app/components/ui/sheet";
 import { Sidebar } from "./Sidebar";
 import { CommandSearch } from "./CommandSearch";
+import Image from "next/image";
 
 export function Navbar() {
   const { theme, setTheme } = useTheme();
@@ -98,9 +99,13 @@ export function Navbar() {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full">
                 <Avatar className="h-7 w-7">
-                  <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                    SC
-                  </AvatarFallback>
+                    <Image
+                      src="/user.svg"
+                      alt="HS"
+                      className="invert-0 dark:invert"
+                      width={28}
+                      height={28}
+                    />
                 </Avatar>
               </Button>
             </DropdownMenuTrigger>

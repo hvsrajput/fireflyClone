@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Flame, LayoutDashboard, Plug, Users, Settings } from "lucide-react";
+import { LayoutDashboard, Plug, Users, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
+import Image from "next/image";
 
 const navItems = [
   { href: "/", label: "Meetings", icon: LayoutDashboard },
@@ -20,7 +21,12 @@ export function Sidebar() {
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-5 py-5">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sidebar-accent">
-          <Flame className="h-4.5 w-4.5 text-white" />
+          <Image
+            src="/audioLines.svg"
+            alt="F"
+            width={28}
+            height={28}
+          />
         </div>
         <span className="text-[15px] font-semibold tracking-tight text-white">
           Fireflies
