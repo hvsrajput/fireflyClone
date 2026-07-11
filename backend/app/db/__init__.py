@@ -1,11 +1,16 @@
 """Database configuration — SQLAlchemy engine, session, and Base."""
 
+import os
+from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
-from pathlib import Path
 
 DATABASE_DIR = Path(__file__).resolve().parent.parent.parent
-DATABASE_URL = f"sqlite:///{DATABASE_DIR}/fireflies.db"
+# In production, this can be set to e.g., sqlite:////var/data/fireflies.db
+# Render uses DATABASE_URL natively, but we also support SQLITE_DB_PATH
+_local_db = f"sqlite:///{DATABASE_DIR}/fireflies.db"
+DATABASE_URL = os.getenv("DATABASE_URL") or os.getenv("SQLITE_DB_PATH") or _local_db
+
 
 engine = create_engine(
     DATABASE_URL,
