@@ -56,7 +56,7 @@ export function Sidebar() {
       {/* Footer */}
       <div className="px-4 py-4 border-t border-sidebar-muted">
         <p className="text-[11px] text-sidebar-foreground/40">
-          © 2025 Fireflies Clone
+          © 2026 Fireflies Clone
         </p>
       </div>
     </aside>
